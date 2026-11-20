@@ -27,8 +27,9 @@ const ANY_DIGIT_RUN = /[\d\uFF10-\uFF19\u0660-\u0669]+/g;
 const EMAIL_PATTERNS: RegExp[] = [
   /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
   /\b[A-Za-z0-9._%+-]+\s*(?:@|at|arroba|\[at\]|\(at\))\s*[A-Za-z0-9.-]+\s*(?:\.|dot|punto|\[dot\]|\(dot\))\s*(?:com|net|org|es|sv|io|gmail|hotmail|yahoo|outlook)\b/gi,
-  /\b[A-Za-z0-9._%+-]+\s*\.(?:com|net|org|es)\b/gi,
 ];
+
+const BARE_DOMAIN_PATTERN = /\b[A-Za-z0-9._%+-]+\s*\.(?:com|net|org|es)\b/gi;
 
 /** Patrones de teléfono / contacto con contexto (antes del barrido de todos los dígitos) */
 const PHONE_PATTERNS: RegExp[] = [
@@ -46,11 +47,17 @@ const PHONE_PATTERNS: RegExp[] = [
   ),
 ];
 
+const SOCIAL_URL_PATTERNS: RegExp[] = [
+  /\b(?:https?:\/\/)?(?:[a-z0-9-]+\.)?(?:instagram\.com|facebook\.com|fb\.(?:com|me|watch)|tiktok\.com)\b(?:[/?#][^\s]*)?/gi,
+];
+
+// Los límites Unicode evitan censurar siglas dentro de palabras como «amiga».
+const SOCIAL_MENTION_PATTERN =
+  /(^|[^\p{L}\p{M}])(?:red(?:es)?[\s._-]+social(?:es)?|rr[\s._-]*ss|facebook|face|fbook|fbk|f[\s._-]*b|instagram|instag|insta|i[\s._-]*g|tik[\s._-]*tok|tktk|t[\s._-]*t)(?![\p{L}\p{M}])/giu;
+
 const CONTACT_URL_PATTERNS: RegExp[] = [
   /\b(?:https?:\/\/)?(?:wa\.me|whatsapp\.com|api\.whatsapp\.com)\/[^\s]*/gi,
   /\b(?:https?:\/\/)?(?:t\.me|telegram\.me|telegram\.dog)\/[^\s]*/gi,
-  /\b(?:https?:\/\/)?(?:www\.)?instagram\.com\/[^\s]*/gi,
-  /\b(?:https?:\/\/)?(?:www\.)?(?:facebook\.com|fb\.com|fb\.me)\/[^\s]*/gi,
   /\b(?:instagram|insta|fb|face|facebook|whatsapp|telegram|wa)\s*[.:]\s*[^\s]+/gi,
 ];
 
@@ -260,6 +267,14 @@ function applyPatterns(text: string, patterns: RegExp[]): { result: string; foun
   return { result, found };
 }
 
+function censorSocialMentions(text: string): { result: string; found: boolean } {
+  const result = text.replace(
+    SOCIAL_MENTION_PATTERN,
+    (_match, prefix: string) => prefix + REPLACEMENT
+  );
+  return { result, found: result !== text };
+}
+
 function isMostlyNumericMessage(text: string): boolean {
   const trimmed = text.trim();
   if (!trimmed) return false;
@@ -290,9 +305,12 @@ export function sanitizeChatContactInfo(
 
   const steps = [
     () => applyPatterns(sanitized, EMAIL_PATTERNS),
+    () => applyPatterns(sanitized, SOCIAL_URL_PATTERNS),
+    () => applyPatterns(sanitized, [BARE_DOMAIN_PATTERN]),
     () => applyPatterns(sanitized, PHONE_PATTERNS),
     () => applyPatterns(sanitized, CONTACT_URL_PATTERNS),
     () => applyPatterns(sanitized, CONTACT_PHRASE_PATTERNS),
+    () => censorSocialMentions(sanitized),
     () => censorAllDigits(sanitized),
     () => censorDigitWords(sanitized),
     () => censorLooseDigitSequences(sanitized),
