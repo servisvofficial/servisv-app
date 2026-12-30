@@ -1,3 +1,4 @@
+import { getDistritosDte } from "@/common/constants/ubicaciones-dte";
 import React, { useState, useEffect } from "react";
 import {
   View,
@@ -114,6 +115,8 @@ export function FiscalFormModal({
     initialData?.departamento || ""
   );
   const [municipio, setMunicipio] = useState(initialData?.municipio || "");
+  const [distrito, setDistrito] = useState(initialData?.distrito || "");
+  const distritosDisponibles = getDistritosDte(departamento, municipio);
   const [codActividad, setCodActividad] = useState(
     initialData?.cod_actividad || ""
   );
@@ -130,9 +133,16 @@ export function FiscalFormModal({
     else setDui("");
   }, [tipoPersona]);
 
-  useEffect(() => {
+  const cambiarDepartamento = (value: string) => {
+    setDepartamento(value);
     setMunicipio("");
-  }, [departamento]);
+    setDistrito("");
+  };
+  const cambiarMunicipio = (value: string) => {
+    setMunicipio(value);
+    const opciones = getDistritosDte(departamento, value);
+    setDistrito(opciones.length === 1 ? opciones[0].value : "");
+  };
 
   const formatDui = (v: string) => {
     const d = v.replace(/\D/g, "");
@@ -171,6 +181,7 @@ export function FiscalFormModal({
     if (!direccion.trim()) e.direccion = "Dirección requerida";
     if (!departamento) e.departamento = "Departamento requerido";
     if (!municipio) e.municipio = "Municipio requerido";
+    if (!distritosDisponibles.some(d => d.value === distrito)) e.distrito = "Distrito requerido";
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -188,6 +199,7 @@ export function FiscalFormModal({
       direccion: direccion.trim(),
       departamento: departamento.trim(),
       municipio: municipio.trim(),
+      distrito,
       tipo_documento: tipoDocumento,
       ...(tipoPersona === "natural" ? { dui: dui.trim() } : {}),
       ...(tipoPersona === "juridica"
@@ -527,7 +539,7 @@ export function FiscalFormModal({
                   {DEPARTAMENTOS.map((d) => (
                     <TouchableOpacity
                       key={d.value}
-                      onPress={() => setDepartamento(d.value)}
+                      onPress={() => cambiarDepartamento(d.value)}
                       className="px-3 py-2 rounded-lg border"
                       style={{
                         borderColor: departamento === d.value ? "#4F46E5" : "#E5E7EB",
@@ -561,7 +573,7 @@ export function FiscalFormModal({
                     {(MUNICIPIOS_POR_DEPARTAMENTO[departamento] ?? []).map((m) => (
                       <TouchableOpacity
                         key={m.codigo}
-                        onPress={() => setMunicipio(m.codigo)}
+                        onPress={() => cambiarMunicipio(m.codigo)}
                         className="px-3 py-2 rounded-lg border mr-2"
                         style={{
                           borderColor: municipio === m.codigo ? "#4F46E5" : "#E5E7EB",
@@ -581,6 +593,21 @@ export function FiscalFormModal({
                   {errors.municipio && (
                     <Text className="text-sm text-red-600 mt-1">{errors.municipio}</Text>
                   )}
+                </View>
+              )}
+
+              {municipio && (
+                <View className="mb-4">
+                  <Text className="text-sm font-semibold mb-2" style={{ color: "#111827" }}>Distrito *</Text>
+                  <View className="flex-row flex-wrap gap-2">
+                    {distritosDisponibles.map(d => (
+                      <TouchableOpacity key={d.value} onPress={() => setDistrito(d.value)} className="px-3 py-2 rounded-lg border"
+                        style={{ borderColor: distrito === d.value ? "#4F46E5" : "#E5E7EB", backgroundColor: distrito === d.value ? "rgba(79,70,229,0.1)" : "#F9FAFB" }}>
+                        <Text className="text-xs" style={{ color: "#111827" }}>{d.label}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                  {errors.distrito && <Text className="text-sm text-red-600 mt-1">{errors.distrito}</Text>}
                 </View>
               )}
 

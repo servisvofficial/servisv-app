@@ -16,4 +16,5 @@ export interface FiscalData {
   direccion?: string;
   departamento?: string;
   municipio?: string;
+  distrito?: string;
 }
